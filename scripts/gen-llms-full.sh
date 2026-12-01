@@ -62,6 +62,7 @@ SITE_DOCS=(
     timetravel.md
     durability.md
     data-safety.md
+    compatibility.md
     views.md
     fulltext.md
     vector.md

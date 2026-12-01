@@ -47,6 +47,11 @@
 //! on hash-map iteration order. Output is capped so a pathological file cannot
 //! blow up the store: see [`MAX_FILE_BYTES`], [`MAX_BODY_BYTES`],
 //! [`MAX_TEXT_CHARS`] and [`MAX_CALLS`].
+//!
+//! An implementation crate of mushroomdb, published so the others can be installed.
+//! Its API carries no stability promise and may change in any release; depend on the
+//! `mushroomdb` crate instead. See
+//! <https://matthewsherlin.github.io/mushroomdb/docs/compatibility.html>.
 
 mod docs;
 mod hash;

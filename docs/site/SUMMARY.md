@@ -60,6 +60,7 @@
 # Data safety
 
 - [Data safety and evidence](data-safety.md)
+- [Compatibility and stability](compatibility.md)
 - [Concurrency](concurrency.md)
 - [Panic policy](panic-policy.md)
 - [Testing](testing.md)
