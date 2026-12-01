@@ -38,7 +38,8 @@ is Apple Silicon and Linux. `pip install mushroomdb` has wheels for Apple Silico
 glibc Linux targets; elsewhere it builds from source and needs a Rust toolchain. On anything
 else, `cargo install mushroomdb-cli`.
 
-**On Windows the binary is what is supported.** `mushroomdb.exe` and `npx mushroomdb` are run
+**Windows is experimental.** The test suite does not run there yet; see
+[Compatibility and stability](compatibility.md#platforms). **On Windows the binary is what is supported.** `mushroomdb.exe` and `npx mushroomdb` are run
 on every pull request through a store's commands and one MCP exchange; `serve` is built and
 not run there. `mushroomdb install`, the step below that writes an
 assistant's MCP entry and hooks, has not been run there: the hooks are shell scripts and need a

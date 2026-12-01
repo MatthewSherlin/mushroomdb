@@ -1,4 +1,9 @@
 //! Convert [`core_query::ResultSet`] to Arrow RecordBatches and IPC stream bytes.
+//!
+//! An implementation crate of mushroomdb, published so the others can be installed.
+//! Its API carries no stability promise and may change in any release; depend on the
+//! `mushroomdb` crate instead. See
+//! <https://matthewsherlin.github.io/mushroomdb/docs/compatibility.html>.
 
 use arrow_array::{
     ArrayRef, BooleanArray, Date32Array, DurationMicrosecondArray, Float64Array, Int64Array,

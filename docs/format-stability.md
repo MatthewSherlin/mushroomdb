@@ -1,6 +1,7 @@
 # Format stability promise
 
-**Effective from v0.2.0.**
+**Effective from v0.2.0.** From 0.11.0 this document is one part of the wider
+[compatibility and stability](site/compatibility.md) policy.
 
 mushroomdb takes forward compatibility of your on-disk data seriously. This
 document is the binding contract for how the snapshot and WAL formats evolve.
@@ -512,9 +513,26 @@ databases.
 
 ---
 
+## Trust boundary
+
+A store directory is trusted input. Accidental damage is caught: every snapshot
+section carries a CRC32 that is checked before the section is first used, and a
+mismatch is refused as `GraphError::Corrupt`. A file built deliberately, with
+valid checksums over hostile contents, is not defended against: the V8 to V11
+sections are read in place with `rkyv::access_unchecked`, which trusts their
+internal offsets. Do not open a snapshot from a source you would not let write
+to the directory. For one you must inspect, `mushroomdb verify <db-dir>` runs
+the CRC check and a full rkyv structural validation of every mapped section
+without opening the store. This matches the threat model in
+[SECURITY.md](../SECURITY.md), which assumes whoever can write the database
+directory is trusted.
+
+---
+
 ## Panic policy
 
-Corrupt, truncated, or adversarial on-disk bytes always produce a typed
-`GraphError::Corrupt`, never a panic. The complete policy, including which
+Corrupt or truncated on-disk bytes produce a typed `GraphError::Corrupt`, never
+a panic. Hostile bytes with valid checksums are outside this promise; see
+*Trust boundary* above. The complete policy, including which
 `.expect()` calls are retained as post-validation invariants and why, is in
 [docs/site/panic-policy.md](site/panic-policy.md).
