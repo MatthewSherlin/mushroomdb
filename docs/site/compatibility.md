@@ -45,6 +45,7 @@ instead.
 | Fix a bug | yes | yes |
 | Add a function, flag, endpoint, tool or Cypher feature | yes | yes |
 | Add a variant to an enum marked `#[non_exhaustive]` | yes | yes |
+| Add a variant to any other public enum (`Value`, `GraphError`, `Predicate`) | no | yes |
 | Add a field with a default to a public Rust struct | no | yes |
 | Remove or rename anything public | no | after one minor release of deprecation |
 | Change the on-disk format | no | yes, upgrading on open |
