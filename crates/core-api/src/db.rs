@@ -284,6 +284,7 @@ pub(crate) struct QuerySubEntry {
 /// (`{"node_inserted":{"label":"A","key":"k"}}`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum MutationEvent {
     NodeInserted {
         label: String,
@@ -1900,6 +1901,7 @@ fn build_topo_view<'a>(
 /// [`Relaxed`](FsyncPolicy::Relaxed) skips WAL sync; [`GraphDb::snapshot`]
 /// is still durable via `write_atomic`. Crash-recovery DST stays Strict.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum FsyncPolicy {
     /// Every WAL commit calls `fs.sync` (today's behavior).
     #[default]
@@ -18092,6 +18094,7 @@ impl<F: Fs> GraphDb<F> {
 /// made during the batch's existing validate pass, from one id-map lookup per
 /// row, so the frame stays atomic and re-ingest stays O(n).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum OnConflict {
     /// Refuse the whole frame with [`GraphError::DuplicateKey`]. The default,
     /// and the only behaviour before v0.6.10.
@@ -18371,6 +18374,7 @@ enum PlannedRec {
 /// The `submit_batch` / `commit_group` APIs accept `Vec<BatchOp>` so that
 /// callers can build a set of mutations without holding `&mut GraphDb` and
 /// hand them off to the group-committing writer for durable, batched I/O.
+#[non_exhaustive]
 pub enum BatchOp {
     InsertNode {
         label: String,

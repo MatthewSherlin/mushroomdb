@@ -2,7 +2,7 @@
   "mcpServers": {
     "mushroomdb": {
       "command": "npx",
-      "args": ["-y", "mushroomdb@0.10.7", "mcp", "--auto"]
+      "args": ["-y", "mushroomdb@0.11.0", "mcp", "--auto"]
     }
   }
 }

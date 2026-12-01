@@ -41,6 +41,10 @@ pub use core_storage::{
     tagged_text, v11_display_text, value_from_tagged_text, Direction, GraphError, Result,
     UniqueConstraint, Value, BINARY_MAX_BYTES,
 };
+// Test hooks: thread-local counters the integration tests read. Hidden, so
+// they are not public API (docs/site/compatibility.md) and may change in any
+// release.
+#[doc(hidden)]
 pub use db::{
     ambiguous_exactness_last_warning, ambiguous_exactness_warns, ambiguous_exactness_warns_reset,
 };
@@ -54,8 +58,12 @@ pub use db::{
     Stats, WhatIf, WriteAuthz, EDGE_COUNT_PROP, GENERATED_KEY_PREFIX,
     MERGE_CREATE_NEEDS_ONE_NAMESPACE, NS_DEFAULT, NS_MAX_LEN, NS_PROP, WRITE_LOCK_WAIT,
 };
+#[doc(hidden)]
 pub use db::{query_sub_exec_count, reset_query_sub_exec_count};
-pub use exact_knn::{with_pairwise_caps, PAIRWISE_GRAM_MAX, PAIRWISE_MAX_N};
+#[doc(hidden)]
+pub use exact_knn::with_pairwise_caps;
+pub use exact_knn::{PAIRWISE_GRAM_MAX, PAIRWISE_MAX_N};
+#[doc(hidden)]
 pub use reader::seed_layer_moves_this_thread;
 
 /// The similarity floor `find_similar` applies when the caller names none.
