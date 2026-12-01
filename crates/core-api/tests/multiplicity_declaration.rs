@@ -544,17 +544,38 @@ fn opting_in_keeps_the_archive_genesis_chain() {
     assert!(!old.has_node("b"), "frame 2 is after the commit asked for");
 }
 
-/// The conservative half stays conservative: a snapshot from an *earlier
-/// session* still refuses genesis, because this binary cannot tell a
-/// history-preserving one from a truncating one once the handle that took it is
-/// gone.
+/// Row 177: opting in during an *earlier session* keeps the chain too. The
+/// opt-in's `keep_wal` snapshot writes the marker while its handle can still
+/// prove the WAL is whole, so the later session's archive has it.
 #[test]
-fn a_prior_session_snapshot_still_refuses_genesis() {
+fn opting_in_in_a_prior_session_keeps_the_archive_genesis_chain() {
     let dir = tmp("genesis-prior-session");
     {
         let mut db = GraphDb::open(&dir).unwrap();
-        db.insert_node("N", "a", vec![]).unwrap();
+        db.insert_node("N", "a", vec![]).unwrap(); // frame 0
         db.enable_multiplicity().unwrap();
+    }
+    {
+        let mut db = GraphDb::open(&dir).unwrap();
+        db.insert_node("N", "b", vec![]).unwrap();
+        db.snapshot_with(opts_archive()).unwrap();
+    }
+    assert!(dir.join("wal.genesis").exists());
+    let old = GraphDb::open_at(&dir, 0).unwrap();
+    assert!(old.has_node("a"));
+    assert!(!old.has_node("b"));
+}
+
+/// The conservative half stays conservative: a *truncating* snapshot from an
+/// earlier session still refuses genesis. Its handle never wrote a marker, and
+/// this binary cannot tell its `snapshot.bin` from a history-preserving one.
+#[test]
+fn a_prior_session_truncating_snapshot_still_refuses_genesis() {
+    let dir = tmp("genesis-prior-truncate");
+    {
+        let mut db = GraphDb::open(&dir).unwrap();
+        db.insert_node("N", "a", vec![]).unwrap();
+        db.snapshot().unwrap(); // keep_wal = false: history is gone
     }
     {
         let mut db = GraphDb::open(&dir).unwrap();
@@ -563,8 +584,25 @@ fn a_prior_session_snapshot_still_refuses_genesis() {
     }
     assert!(
         !dir.join("wal.genesis").exists(),
-        "snapshot.bin predates this session: the chain cannot be proven whole"
+        "a truncating snapshot broke the chain in an earlier session"
     );
+}
+
+/// A `keep_wal` snapshot on a store whose WAL was already truncated must not
+/// claim the chain: the earlier truncation's `snapshot.bin` is what it finds.
+#[test]
+fn a_keep_wal_snapshot_after_a_truncation_refuses_genesis() {
+    let dir = tmp("genesis-keep-after-truncate");
+    {
+        let mut db = GraphDb::open(&dir).unwrap();
+        db.insert_node("N", "a", vec![]).unwrap();
+        db.snapshot().unwrap();
+    }
+    {
+        let mut db = GraphDb::open(&dir).unwrap();
+        db.enable_multiplicity().unwrap(); // keep_wal, with a prior snapshot
+    }
+    assert!(!dir.join("wal.genesis").exists());
 }
 
 /// A truncating snapshot taken in *this* session still refuses genesis — the

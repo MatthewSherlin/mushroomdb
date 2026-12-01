@@ -1124,6 +1124,43 @@ fn a_v11_store_keeps_its_genesis_marker_under_the_v11_name() {
     );
 }
 
+/// Row 177. Opting in to V11 forces a `keep_wal` snapshot, so `snapshot.bin`
+/// exists from then on. An archiving snapshot in a *later* session (every CLI
+/// command, every restarted server) found it, could not tell it from a
+/// truncating snapshot's, and wrote no genesis marker: every commit in the
+/// archive was `out of range` while `stats` said history was complete. The
+/// marker is now written by the opt-in snapshot itself, while the handle can
+/// still prove the WAL reaches back to the first write.
+#[test]
+fn opting_in_to_v11_keeps_reads_by_commit_across_sessions() {
+    let dir = tmp("genesis-v11-cross-session");
+    {
+        let mut db = GraphDb::open(&dir).unwrap();
+        db.insert_node("U", "a", props(&[("email", Value::Str("a@x".into()))]))
+            .unwrap(); // commit 0
+        db.create_constraint("uniq_email", "U", "email").unwrap(); // V11 snapshot
+    }
+    assert!(
+        dir.join("snapshot.bin").exists(),
+        "fixture: the opt-in snapshot"
+    );
+    {
+        let mut db = GraphDb::open(&dir).unwrap();
+        db.insert_node("U", "b", props(&[("email", Value::Str("b@x".into()))]))
+            .unwrap();
+        db.snapshot_with(SnapshotOptions {
+            archive_wal: true,
+            ..SnapshotOptions::default()
+        })
+        .unwrap();
+        db.insert_node("U", "c", vec![]).unwrap();
+    }
+    assert!(dir.join("wal.genesis.v11").exists());
+    let first = GraphDb::open_at(&dir, 0).unwrap_or_else(|e| panic!("commit 0: {e}"));
+    assert!(first.has_node("a"));
+    assert!(!first.has_node("b"), "commit 0 is before b was written");
+}
+
 /// A store that never opts in keeps `wal.genesis`, as 0.9.x wrote it.
 #[test]
 fn a_non_v11_store_keeps_wal_genesis() {

@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.10.7: dependency security updates, and reads by commit after a 0.10 feature
+
+### Fixed
+
+- **Dependencies with published security advisories are updated.** The release lockfiles carried
+  rustls 0.23.43 (four advisories, reached by `serve --tls-cert`, Bolt TLS and the S3 client),
+  rustls-webpki 0.103.15, webpki-roots 1.0.9, tokio 1.53.1, the zstd crates, url 2.5.8 and
+  parquet 59.3.0. Each is now on the release that fixes it. No API, format or behaviour change.
+  Three are carried with reasons until 0.11: quick-xml through object_store 0.11, bincode
+  (unmaintained) and pyo3 0.26 in the Python wheel, whose affected functions the binding does not
+  call (ledger row 176).
+- **A store that used a 0.10 feature keeps its reads by commit after its next archive.**
+  Declaring an index or a unique constraint, or storing a date, datetime, duration or binary
+  value, snapshots the store with its WAL kept. The first archiving snapshot in any later
+  process (`mushroomdb snapshot`, a restarted `serve --snapshot-every`) then wrote no genesis
+  marker, so `asof`, `open_at` and reads by date refused every commit in that archive as out of
+  range while `stats` reported complete history. The marker is now written by the opt-in
+  snapshot. A store this already happened to is not repaired (ledger row 177).
+
 ## v0.10.6: S3 backup on Fargate, and graph values in a UNION and a write RETURN
 
 ### Fixed

@@ -17391,7 +17391,16 @@ impl<F: Fs> GraphDb<F> {
         // A marker left by a snapshot that then fails is still true. What
         // makes it false removes it: a truncating snapshot, and a retention
         // sweep that prunes an archive.
-        if opts.archive_wal
+        //
+        // A `keep_wal` snapshot writes it too (row 177). It archives nothing,
+        // but it leaves `snapshot.bin` behind, and a later session's archive
+        // can no longer tell that file from a truncating snapshot's. The
+        // forced snapshots of opting in to V11 or to multiplicity are this
+        // kind, so without the marker every store that used a 0.10 feature
+        // lost its reads by commit at its first archive in a new process.
+        // Here the handle can still prove the WAL is whole; on disk, the
+        // proof outlives it.
+        if (opts.archive_wal || opts.keep_wal)
             && !had_prior_snapshot
             && !self.archive_genesis_chain
             && self.fs.list_archives()?.is_empty()
