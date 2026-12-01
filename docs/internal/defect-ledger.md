@@ -184,6 +184,7 @@ non-zero while any row is neither **CLOSED** nor explicitly **DEFERRED**.
 | 173 | Low: wrong value shape over Bolt, present in released 0.10.5 | A `UNION` dropped the row 152 structures: `MATCH (n:A) RETURN {node: n} AS v UNION MATCH (m:B) RETURN {node: m} AS v` sent `node` as the key, because the deduplicating combine built a fresh result without the value kind trees and only the flat column kinds were restored. `UNION ALL` kept the first part's trees for every row, so a later part's string equal to a node key was sent as that Node. Found by the review of PR #154. | **CLOSED** in 0.10.6: trees merged across parts like the flat kinds |
 | 174 | Low: wrong value shape over Bolt, present in released 0.10.5 | A `MATCH … SET/REMOVE … RETURN` built its result without row 152's value kind trees: `MATCH (n {id: 'ada'}) SET n.seen = true RETURN {who: n}`, `[n, 1]` and `coalesce(n, n)` sent the node as its key; only a bare variable column was a structure. Found by the review of the row 173 fix. | **CLOSED** in 0.10.6: the write `RETURN` sets its trees from the `MATCH`'s variable kinds |
 | 175 | Medium: backup unusable on ECS/Fargate without long-lived keys, present in released 0.10.x | `build_store_with` in `crates/backup/src/store.rs` started from `AmazonS3Builder::new()` and passed on only the key, secret, token, region and endpoint variables. With no keys set, the client skipped the container credential endpoint named by `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` and asked EC2 instance metadata, which a Fargate task does not have: backup uploads and restore-on-boot failed to authenticate. Reported by a downstream deployment on Fargate. | **CLOSED** in 0.10.6: the variable is passed to the builder |
+| 176 | Medium: shipped dependencies carried published security advisories, present in released 0.10.x | The release lockfiles pinned rustls 0.23.43, rustls-webpki 0.103.15, webpki-roots 1.0.9, tokio 1.53.1, zstd 0.13.3 / zstd-safe 7.2.4 / zstd-sys 2.0.16, url 2.5.8 and parquet 59.3.0, each with a RustSec advisory that a compatible release fixes, and no workflow checked advisories. Found by the 0.11 beta review running `cargo deny`. | **CLOSED** in 0.10.7: both lockfiles updated; quick-xml (via object_store 0.11), bincode (unmaintained) and pyo3 0.26 carried with reasons in `deny.toml`, upgrades owed to 0.11 |
 <!-- DEFECT-INDEX:END -->
 
 ## 20. Spec §5.9 asks for a shape the code cannot be put into: CLOSED
@@ -5196,3 +5197,37 @@ The URI was never passed, so a task with no keys fell through to instance metada
 Identity's `AWS_CONTAINER_CREDENTIALS_FULL_URI`, which object_store 0.11 does not support. Test:
 `a_container_task_role_supplies_the_credentials_when_no_keys_are_set` in
 `crates/backup/src/store.rs`; `docs/site/self-host.md` documents the credential order.
+
+## 176. Shipped dependencies carried published security advisories: CLOSED in 0.10.7
+
+Present in released 0.10.x; **Medium**. Every binary, wheel and container image is built from the
+committed lockfiles, and nothing checked them against the RustSec advisory database. On
+2026-12-01, `cargo deny check advisories` (0.22.2) reported against the workspace lockfile:
+
+| Crate | Locked | Advisories | Reached through |
+|---|---|---|---|
+| rustls | 0.23.43 | RUSTSEC-2026-0285, -0346, -0348, -0349 | `serve --tls-cert`, Bolt TLS, the S3 client |
+| rustls-webpki | 0.103.15 | RUSTSEC-2026-0382 | certificate verification in the S3 client |
+| webpki-roots | 1.0.9 | RUSTSEC-2026-0381 | the S3 client's bundled roots |
+| tokio | 1.53.1 | RUSTSEC-2026-0386 (unsound) | every async path |
+| zstd, zstd-safe, zstd-sys | 0.13.3, 7.2.4, 2.0.16 | RUSTSEC-2026-0391, -0398, -0403, -0410 | snapshot compression |
+| url | 2.5.8 | RUSTSEC-2026-0592 | the S3 client, the HTTP server |
+| parquet | 59.3.0 | RUSTSEC-2026-0595 (unsound) | `export --format parquet` |
+| quick-xml | 0.37.5 | RUSTSEC-2026-0194, -0195 | object_store 0.11's S3 response parser |
+| bincode | 1.3.3 | RUSTSEC-2025-0141 (unmaintained) | V5 to V7 snapshot payloads, snapshot metadata |
+
+The Python binding's lockfile also carried the zstd advisories, and pyo3 0.26.0 with
+RUSTSEC-2026-0176 and -0177.
+
+**Closed, 0.10.7.** Each crate with a fix inside its semver range was updated in both lockfiles;
+no manifest changed. Three remain, each listed in `deny.toml` with its reason:
+
+- quick-xml: fixed only in releases object_store 0.11 cannot use. It parses responses from the S3
+  endpoint the operator configured, over TLS. Upgrading object_store to 0.14 is owed to 0.11.
+- bincode: unmaintained, not vulnerable. It decodes snapshot formats the store already trusts
+  (see the trust boundary in `docs/format-stability.md`). Replacing it is a format question for 0.11.
+- pyo3 0.26: the two advisories are in `BoundListIterator::nth` / `nth_back`, `BoundTupleIterator`
+  and `PyCFunction::new_closure`, none of which the binding calls. Fixed in pyo3 0.29, owed to 0.11.
+
+The 0.11 `policy-gates` CI job runs `cargo deny` on every pull request so this cannot recur unseen.
+
