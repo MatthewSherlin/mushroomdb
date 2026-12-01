@@ -61,6 +61,32 @@ jobs:
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
 
+  # The beta's promises (docs/site/compatibility.md), checked on every change:
+  # no dependency with a RustSec advisory or a licence outside deny.toml, in the
+  # workspace or in the Python binding's own lockfile, and no breaking change to
+  # the `mushroomdb` crate unless the version in Cargo.toml says one is allowed.
+  policy-gates:
+    needs: [changes]
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # 1.92.0
+        with: { toolchain: "1.92.0" }
+      # cargo-semver-checks 0.48 is the newest release that runs on the pinned
+      # 1.92 toolchain (0.50 needs 1.93); move both together.
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2
+        with:
+          tool: cargo-deny@0.22.2,cargo-semver-checks@0.48.0
+      - run: cargo deny check
+      - run: cargo deny --manifest-path bindings/python/Cargo.toml check
+      # The baseline is the newest `mushroomdb` on crates.io, and the version in
+      # Cargo.toml decides what may change: a patch of the baseline may break
+      # nothing, a new minor (0.10 to 0.11) may. A pull request that breaks the
+      # API must therefore raise the minor version in the same change.
+      - run: cargo semver-checks -p mushroomdb
+
   test:
     needs: [changes]
     if: github.event_name != 'pull_request' || needs.changes.outputs.code == 'true'
@@ -547,6 +573,31 @@ jobs:
             2>&1 | tee "$MUSHROOMDB_FORMAT_DIAGNOSTICS/v9-test.log"
           grep -F 'test test_v9_store_still_opens_under_09x ... ok' "$MUSHROOMDB_FORMAT_DIAGNOSTICS/v9-test.log"
           grep -F 'test result: ok. 1 passed;' "$MUSHROOMDB_FORMAT_DIAGNOSTICS/v9-test.log"
+      # The "Your stores" promise in docs/site/compatibility.md, end to end:
+      # each released binary below writes stores through the CLI, and this build
+      # must open them and answer every read the way that release did. Add each
+      # new release here, checksum pinned.
+      - name: Stores written by released binaries open here and answer alike
+        shell: bash
+        run: |
+          set -euo pipefail
+          rel="$RUNNER_TEMP/released"
+          mkdir -p "$rel"
+          fetch() {
+            local version="$1" sum="$2"
+            local archive="mushroomdb-$version-x86_64-unknown-linux-gnu.tar.gz"
+            curl --fail --location --silent --show-error --connect-timeout 20 --max-time 180 \
+              "https://github.com/MatthewSherlin/mushroomdb/releases/download/$version/$archive" \
+              --output "$rel/$archive"
+            printf '%s  %s\n' "$sum" "$rel/$archive" | sha256sum --check
+            mkdir "$rel/$version"
+            tar -xzf "$rel/$archive" -C "$rel/$version"
+          }
+          fetch v0.10.0 13793ab738620c791b44bf65fd3ca7e50b112163b9561bcb7f9dd9f6aff3de6b
+          fetch v0.10.6 099385eb542dca663c2c276e233dca148325db7fd99bcf76f2b108925500f95c
+          cargo build -p mushroomdb-cli --bin mushroomdb -j 3
+          bash scripts/released-stores.sh target/debug/mushroomdb \
+            "$rel/v0.10.0/mushroomdb" "$rel/v0.10.6/mushroomdb"
       - name: Preserve format compatibility evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -700,6 +751,44 @@ jobs:
           MUSHROOMDB: ${{ github.workspace }}/target/debug/mushroomdb
       - run: .venv/bin/python -m pytest ../../benchmarks/test_harness.py -v -q
       - run: .venv/bin/python -m pytest ../../benchmarks/ci/test_compare.py -v -q
+
+  # The wheel is abi3 for CPython 3.10 and later (bindings/python/pyproject.toml)
+  # and the `python` job runs 3.12 only. This builds the wheel once and runs the
+  # binding's suite on both ends of that range.
+  python-versions:
+    needs: [changes]
+    if: github.event_name != 'pull_request' || needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: bindings/python
+    steps:
+      - uses: actions/checkout@v4
+      # Same toolchain reinstall as the `python` job, for the same reason.
+      - run: |
+          rustup toolchain uninstall 1.92.0 || true
+          rustup toolchain install 1.92.0 --profile minimal --component clippy,rustfmt
+          rustup default 1.92.0
+        working-directory: .
+      - uses: actions/setup-python@v5
+        with:
+          python-version: |
+            3.10
+            3.13
+      - run: |
+          python3.13 -m venv .venv-build
+          .venv-build/bin/pip install -q maturin
+          .venv-build/bin/maturin build --out dist
+      - name: The binding's suite on 3.10 and 3.13
+        run: |
+          set -euo pipefail
+          for v in 3.10 3.13; do
+            "python$v" -m venv ".venv-$v"
+            ".venv-$v/bin/pip" install -q pytest pyarrow pandas polars dist/*.whl
+            ".venv-$v/bin/python" -c "import sys, mushroomdb; print(sys.version.split()[0], mushroomdb.__version__)"
+            ".venv-$v/bin/pytest" -q
+          done
 
   # The two adapter packages under integrations/ test against the binding built
   # from this checkout, not the last PyPI release. Runs only when a PR touches

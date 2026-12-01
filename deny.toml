@@ -1,0 +1,56 @@
+# cargo-deny, run by the `policy-gates` job in .github/workflows/ci.yml on the
+# workspace and on bindings/python (which has its own lockfile). A beta
+# promises that the shipped dependency tree carries no known vulnerability and
+# only licences compatible with MIT OR Apache-2.0: docs/site/compatibility.md.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every RustSec advisory fails the build, including unmaintained and unsound
+# notices. An entry here says why the crate is safe to carry and what removes
+# it; ledger row 176 has the detail.
+ignore = [
+    # quick-xml 0.37 via object_store 0.11. Parses responses from the S3
+    # endpoint the operator configured, over TLS. Removed by the object_store
+    # 0.14 upgrade owed to 0.11.
+    { id = "RUSTSEC-2026-0194", reason = "S3 response parser only; object_store 0.14 upgrade owed to 0.11" },
+    { id = "RUSTSEC-2026-0195", reason = "S3 response parser only; object_store 0.14 upgrade owed to 0.11" },
+    # bincode 1.3.3 is unmaintained, not vulnerable. It decodes snapshot
+    # payloads the store already trusts (docs/format-stability.md, Trust
+    # boundary). Replacing it is a format decision.
+    { id = "RUSTSEC-2025-0141", reason = "unmaintained only; decodes trusted snapshot payloads" },
+    # pyo3 0.26 in bindings/python. The binding calls neither the list/tuple
+    # iterators' nth / nth_back nor PyCFunction::new_closure. Fixed in 0.29,
+    # owed to 0.11.
+    { id = "RUSTSEC-2026-0176", reason = "affected pyo3 iterator methods are not called; pyo3 0.29 owed to 0.11" },
+    { id = "RUSTSEC-2026-0177", reason = "PyCFunction::new_closure is not called; pyo3 0.29 owed to 0.11" },
+]
+
+[licenses]
+confidence-threshold = 0.9
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
