@@ -185,6 +185,7 @@ non-zero while any row is neither **CLOSED** nor explicitly **DEFERRED**.
 | 174 | Low: wrong value shape over Bolt, present in released 0.10.5 | A `MATCH … SET/REMOVE … RETURN` built its result without row 152's value kind trees: `MATCH (n {id: 'ada'}) SET n.seen = true RETURN {who: n}`, `[n, 1]` and `coalesce(n, n)` sent the node as its key; only a bare variable column was a structure. Found by the review of the row 173 fix. | **CLOSED** in 0.10.6: the write `RETURN` sets its trees from the `MATCH`'s variable kinds |
 | 175 | Medium: backup unusable on ECS/Fargate without long-lived keys, present in released 0.10.x | `build_store_with` in `crates/backup/src/store.rs` started from `AmazonS3Builder::new()` and passed on only the key, secret, token, region and endpoint variables. With no keys set, the client skipped the container credential endpoint named by `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` and asked EC2 instance metadata, which a Fargate task does not have: backup uploads and restore-on-boot failed to authenticate. Reported by a downstream deployment on Fargate. | **CLOSED** in 0.10.6: the variable is passed to the builder |
 | 176 | Medium: shipped dependencies carried published security advisories, present in released 0.10.x | The release lockfiles pinned rustls 0.23.43, rustls-webpki 0.103.15, webpki-roots 1.0.9, tokio 1.53.1, zstd 0.13.3 / zstd-safe 7.2.4 / zstd-sys 2.0.16, url 2.5.8 and parquet 59.3.0, each with a RustSec advisory that a compatible release fixes, and no workflow checked advisories. Found by the 0.11 beta review running `cargo deny`. | **CLOSED** in 0.10.7: both lockfiles updated; quick-xml (via object_store 0.11), bincode (unmaintained) and pyo3 0.26 carried with reasons in `deny.toml`, upgrades owed to 0.11 |
+| 177 | Medium: reads by commit lost for good, nothing else, present in released 0.10.x | Opting in to V11 (any 0.10 value type, a unique constraint, a range index) or to multiplicity forces a `keep_wal` snapshot, so `snapshot.bin` exists from then on. The first archiving snapshot in any later process found it, could not tell it from a truncating snapshot's, and wrote no genesis marker: every commit in that archive was `out of range` for `asof`, `open_at` and reads by date, with `stats` reporting complete history. Every CLI command is a new process, so `CREATE INDEX` then `mushroomdb snapshot` was enough. Found by the 0.11 released-stores gate. | **CLOSED** in 0.10.7: a `keep_wal` snapshot writes the marker while its handle can prove the WAL is whole; stores already archived without it are not repaired |
 <!-- DEFECT-INDEX:END -->
 
 ## 20. Spec §5.9 asks for a shape the code cannot be put into: CLOSED
@@ -5230,4 +5231,41 @@ no manifest changed. Three remain, each listed in `deny.toml` with its reason:
   and `PyCFunction::new_closure`, none of which the binding calls. Fixed in pyo3 0.29, owed to 0.11.
 
 The 0.11 `policy-gates` CI job runs `cargo deny` on every pull request so this cannot recur unseen.
+
+## 177. Opting in to a 0.10 feature cost a store its reads by commit at its next archive: CLOSED in 0.10.7
+
+Present in released 0.10.0 to 0.10.6; **Medium** (reads by commit and by date into archived
+history refused for good; no wrong answer, no other data affected). Found on 2026-12-01 by
+`scripts/released-stores.sh`, the 0.11 gate that has released binaries write stores for this
+build to open: both the 0.10.0 binary and `main` refused `asof --commit 1` on the snapshotted
+store with `commit 1 is out of range; valid range is 0..49`, while `stats` said
+`history: complete (nothing pruned)`.
+
+Reproduction with one binary: `mushroomdb demo s`, `mushroomdb query s "CREATE INDEX FOR
+(c:Compat) ON (c.rank)"`, `mushroomdb snapshot s`, then `mushroomdb asof s --commit 1 …`.
+
+The archive path writes `wal.genesis` (or `wal.genesis.v11`) only when no `snapshot.bin`
+existed before the snapshot, because a truncating snapshot always leaves one and the marker
+must never claim a chain a truncation cut. Row 23 added one exception: a snapshot *this handle*
+took with the WAL kept (`snapshot_preserved_history`). The flag lives in memory, so the
+exception ended with the process. The forced snapshots of opting in to V11 (contract C9) and
+to multiplicity are exactly that kind, and V11 opt-in is reached by any 0.10 value type, a
+unique constraint or a range index. Each CLI command is its own process, and so is a restarted
+server, so the next archive in a new process found the opt-in's `snapshot.bin` and declined.
+
+**Closed, 0.10.7.** A `keep_wal` snapshot now writes the marker under the same conditions an
+archiving one does (no snapshot before it that this handle cannot account for, no archive
+yet). At that moment the handle can still prove the WAL reaches back to the first write; the
+marker carries that proof past the process. What makes the marker false still removes it: a
+truncating snapshot and an archive-pruning retention sweep. A store already archived without
+the marker is not repaired, as in row 98: nothing in it distinguishes it from a store whose
+history a truncation cut.
+
+Tests: `opting_in_to_v11_keeps_reads_by_commit_across_sessions` (`snapshot_v11.rs`, red before
+the fix); `opting_in_in_a_prior_session_keeps_the_archive_genesis_chain`,
+`a_prior_session_truncating_snapshot_still_refuses_genesis` and
+`a_keep_wal_snapshot_after_a_truncation_refuses_genesis` (`multiplicity_declaration.rs`).
+`a_prior_session_snapshot_still_refuses_genesis` pinned the old limit and is replaced by the
+second; `legacy_store_conservative_no_genesis` (`wal_archives.rs`) now removes the marker a
+current `keep_wal` snapshot writes, so it still models a store an older binary left.
 

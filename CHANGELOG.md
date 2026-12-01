@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.10.7: dependency security updates
+## v0.10.7: dependency security updates, and reads by commit after a 0.10 feature
 
 ### Fixed
 
@@ -11,6 +11,13 @@
   Three are carried with reasons until 0.11: quick-xml through object_store 0.11, bincode
   (unmaintained) and pyo3 0.26 in the Python wheel, whose affected functions the binding does not
   call (ledger row 176).
+- **A store that used a 0.10 feature keeps its reads by commit after its next archive.**
+  Declaring an index or a unique constraint, or storing a date, datetime, duration or binary
+  value, snapshots the store with its WAL kept. The first archiving snapshot in any later
+  process (`mushroomdb snapshot`, a restarted `serve --snapshot-every`) then wrote no genesis
+  marker, so `asof`, `open_at` and reads by date refused every commit in that archive as out of
+  range while `stats` reported complete history. The marker is now written by the opt-in
+  snapshot. A store this already happened to is not repaired (ledger row 177).
 
 ## v0.10.6: S3 backup on Fargate, and graph values in a UNION and a write RETURN
 

@@ -673,6 +673,14 @@ fn legacy_store_conservative_no_genesis() {
 
     // Precondition: snapshot.bin present (had_prior_snapshot=true at next snapshot_with).
     assert!(dir.join("snapshot.bin").exists(), "snapshot.bin must exist");
+    // Since row 177 this binary's keep_wal snapshot writes the genesis marker.
+    // A store left by an older binary has none, and that store is the one this
+    // test is about, so remove it.
+    assert!(
+        dir.join("wal.genesis").exists(),
+        "row 177: keep_wal writes it"
+    );
+    std::fs::remove_file(dir.join("wal.genesis")).unwrap();
 
     // Second session: reopen and take the first archive.
     // had_prior_snapshot=true → conservative refusal of genesis marker.
