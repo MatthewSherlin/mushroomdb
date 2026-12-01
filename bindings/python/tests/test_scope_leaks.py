@@ -40,7 +40,7 @@ import inspect
 
 import pytest
 
-from mushroomdb import GraphDb
+from mushroomdb import GraphDb, MemoryAccessor
 
 HIDDEN = ("hidden_x", "hidden_y")
 VISIBLE = ("vis_a", "vis_b")
@@ -866,9 +866,12 @@ def test_every_method_has_a_row():
     This is the guard the release leans on: `upsert_node` leaked an existence
     oracle for as long as it did because no row in this file named it.
     """
+    # `db.memory`'s methods are reached on a scoped handle as `h.memory.<name>`;
+    # their rows keep the bare name, as the top-level aliases had until 0.11.
     public = {
         name
-        for name, attr in inspect.getmembers(GraphDb)
+        for cls in (GraphDb, MemoryAccessor)
+        for name, attr in inspect.getmembers(cls)
         if not name.startswith("_") and callable(attr)
     }
     missing = public - set(COVERED)

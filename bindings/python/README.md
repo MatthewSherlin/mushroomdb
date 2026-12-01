@@ -264,8 +264,8 @@ computed over nodes the scope hides.
 
 The MCP memory tools, as data. Each calls the function the tool calls and
 returns its report as a dict rather than a rendered digest. They live under
-`db.memory`; the old top-level names (`db.remember(...)` and the rest) still
-work and emit a `DeprecationWarning` naming your line. A plain handle is a
+`db.memory`; the old top-level names (`db.remember(...)` and the rest) were
+removed in 0.11. A plain handle is a
 general-purpose graph store and imposes none of these behaviours on ordinary
 nodes.
 
