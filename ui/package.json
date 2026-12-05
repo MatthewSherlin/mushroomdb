@@ -12,13 +12,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@cosmos.gl/graph": "^3.4.1"
+    "@cosmos.gl/graph": "^3.6.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.62.1",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^22",
     "typescript": "^7.0.2",
-    "vite": "^8.2.1",
+    "vite": "^8.4.0",
     "vitest": "^4.1.10"
   }
 }
