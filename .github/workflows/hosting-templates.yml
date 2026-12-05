@@ -36,7 +36,7 @@ jobs:
       templates: ${{ steps.diff.outputs.templates }}
       code: ${{ steps.diff.outputs.code }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
       - id: diff
         env:
@@ -89,9 +89,9 @@ jobs:
       # gives the current index digest.
       MINIO_IMAGE: cgr.dev/chainguard/minio@sha256:d88920d6a50bd0b088223b688be3b76c63e6205dbe494437f67ba1240ea12880
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Toolchain version comes from rust-toolchain.toml — keep the two in sync.
-      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # 1.92.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # 1.92.0
         with: { toolchain: "1.92.0" }
       # Lists the S3-gated tests from source, and fails if a file outside
       # scripts/s3-gated-tests.py's GATED_FILES reads the variable.
@@ -143,7 +143,7 @@ jobs:
       FLYCTL_VERSION: 0.4.121
       FLYCTL_SHA256: cb17b6baddaf70791c47579cde416ef033caa991d63d8f4c7dc46c74f268d72f
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: install flyctl (pinned, checksum verified)
         run: |
           set -euo pipefail
@@ -180,7 +180,7 @@ jobs:
       KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
       K8S_SCHEMA_COMMIT: b2ba4defe30ed5a0104987433896f1fd32807304
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: install kubeconform (pinned, checksum verified)
         run: |
           set -euo pipefail
