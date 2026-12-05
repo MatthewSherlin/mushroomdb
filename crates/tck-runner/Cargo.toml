@@ -19,7 +19,7 @@ path = "src/main.rs"
 
 [dependencies]
 # Parses the TCK's `.feature` files. Approved for this crate alone (0.10 spec §9.1).
-gherkin = "0.15"
+gherkin = "0.16"
 mushroomdb = { path = "../core-api" }
 
 [dev-dependencies]
