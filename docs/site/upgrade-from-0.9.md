@@ -8,8 +8,9 @@ has every change.
 
 ## Python
 
-These six methods moved under `db.memory`. The old names still run and emit
-`DeprecationWarning` on the caller's line. They are removed in 0.11.
+These six methods moved under `db.memory`. In 0.10 the old names still run and emit
+`DeprecationWarning` on the caller's line. 0.11 removes them: an old name raises
+`AttributeError`.
 
 | 0.9 | 0.10 |
 |---|---|

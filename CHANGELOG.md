@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.11.0: the beta (not yet released)
+
+### Breaking
+
+- **The six top-level Python memory methods are removed.** `db.remember`, `db.recall`,
+  `db.upsert_entity`, `db.forget`, `db.schema_report` and `db.identity_clusters` were
+  deprecated in 0.10.0 in favour of `db.memory.<name>`, which takes the same arguments and
+  returns the same result. An old name now raises `AttributeError`.
+- **Four Rust enums are `#[non_exhaustive]`:** `BatchOp`, `MutationEvent`, `OnConflict` and
+  `FsyncPolicy`. A `match` on one of them outside the crate needs a wildcard arm; in exchange,
+  a later release may add a variant without breaking you. `Value`, `GraphError` and
+  `Predicate` stay exhaustive, so a new variant of one of those comes only in a minor release
+  (see [Compatibility and stability](docs/site/compatibility.md)).
+- **Test hooks are hidden from the public API.** `with_pairwise_caps`,
+  `query_sub_exec_count`, `reset_query_sub_exec_count`, the three
+  `ambiguous_exactness_warns*` functions and `seed_layer_moves_this_thread` are
+  `#[doc(hidden)]`: still exported for the workspace's own tests, no longer covered by the
+  compatibility promise.
+
 ## v0.10.7: dependency security updates, and reads by commit after a 0.10 feature
 
 ### Fixed

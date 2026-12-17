@@ -1503,59 +1503,14 @@ class GraphDb:
         these behaviours on ordinary nodes. This namespace is the memory API
         only. It shares this handle's store and scope: on a `scoped()` handle
         it is scoped the same way. Each method takes the arguments and returns
-        what its docstring says; the old top-level names are deprecated
-        aliases of these.
+        what its docstring says. The old top-level names were removed in
+        0.11.
 
         ```python
         db.memory.remember("Matthew is driving 0.10", about=["matthew"])
         db.memory.recall("who is driving the release")["hits"]
         ```
         """
-
-    def remember(
-        self,
-        text: str,
-        about: Sequence[str] | None = None,
-        kind: Literal["note", "decision", "todo"] | None = None,
-        ts: int | None = None,
-        source: str | None = None,
-        entities: Sequence[dict[str, Any]] | None = None,
-        facts: Sequence[dict[str, str]] | None = None,
-    ) -> dict[str, Any]:
-        """Deprecated: use `db.memory.remember`, which takes the same arguments
-        and returns the same report. Emits a `DeprecationWarning`."""
-
-    def recall(self, topic: str) -> dict[str, Any]:
-        """Deprecated: use `db.memory.recall`, which takes the same arguments and
-        returns the same rows. Emits a `DeprecationWarning`."""
-
-    def upsert_entity(
-        self,
-        key: str,
-        props: dict[str, Scalar],
-        label: str | None = None,
-        aliases: Sequence[str] | None = None,
-        namespace: str | None = None,
-    ) -> dict[str, Any]:
-        """Deprecated: use `db.memory.upsert_entity`, which takes the same
-        arguments and returns the same report. Emits a `DeprecationWarning`."""
-
-    def schema_report(self, budget_ms: int = 1000) -> dict[str, Any]:
-        """Deprecated: use `db.memory.schema_report`, which takes the same
-        arguments and returns the same report. Emits a `DeprecationWarning`."""
-
-    def forget(
-        self,
-        key: str | None = None,
-        prop: str | None = None,
-        fact: dict[str, str] | None = None,
-    ) -> dict[str, Any]:
-        """Deprecated: use `db.memory.forget`, which takes the same arguments and
-        returns the same report. Emits a `DeprecationWarning`."""
-
-    def identity_clusters(self, floor: float = 0.6) -> dict[str, Any]:
-        """Deprecated: use `db.memory.identity_clusters`, which takes the same
-        arguments and returns the same report. Emits a `DeprecationWarning`."""
 
     def stats(self) -> dict[str, Any]:
         """Node and edge counts, `history_floor`, `namespaces`, and per-rule figures.

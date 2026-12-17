@@ -2219,8 +2219,8 @@ impl GraphDb {
     /// these behaviours on ordinary nodes. This namespace is the memory API
     /// only. It shares this handle's store and scope: on a `scoped()` handle
     /// it is scoped the same way. Each method takes the arguments and returns
-    /// what its docstring says; the old top-level names are deprecated
-    /// aliases of these.
+    /// what its docstring says. The old top-level names were removed in
+    /// 0.11.
     ///
     /// ```python
     /// db.memory.remember("Matthew is driving 0.10", about=["matthew"])
@@ -2234,93 +2234,6 @@ impl GraphDb {
                 scope: self.scope.clone(),
             },
         }
-    }
-
-    /// Deprecated: use `db.memory.remember`, which takes the same arguments
-    /// and returns the same report.
-    #[allow(clippy::too_many_arguments)]
-    #[pyo3(
-        signature = (text, about = None, kind = None, ts = None, source = None, entities = None, facts = None),
-        text_signature = "($self, text, about=None, kind=None, ts=None, source=None, entities=None, facts=None)"
-    )]
-    fn remember(
-        &self,
-        py: Python<'_>,
-        text: &str,
-        about: Option<Vec<String>>,
-        kind: Option<&str>,
-        ts: Option<i64>,
-        source: Option<&str>,
-        entities: Option<Bound<'_, PyAny>>,
-        facts: Option<Bound<'_, PyAny>>,
-    ) -> PyResult<Py<PyAny>> {
-        warn_moved_to_memory(py, "remember")?;
-        self.memory()
-            .remember(py, text, about, kind, ts, source, entities, facts)
-    }
-
-    /// Deprecated: use `db.memory.recall`, which takes the same arguments and
-    /// returns the same rows.
-    #[pyo3(text_signature = "($self, topic)")]
-    fn recall(&self, py: Python<'_>, topic: &str) -> PyResult<Py<PyAny>> {
-        warn_moved_to_memory(py, "recall")?;
-        self.memory().recall(py, topic)
-    }
-
-    /// Deprecated: use `db.memory.upsert_entity`, which takes the same
-    /// arguments and returns the same report.
-    #[pyo3(
-        signature = (key, props, label = None, aliases = None, namespace = None),
-        text_signature = "($self, key, props, label=None, aliases=None, namespace=None)"
-    )]
-    fn upsert_entity(
-        &self,
-        py: Python<'_>,
-        key: &str,
-        props: Bound<'_, PyDict>,
-        label: Option<&str>,
-        aliases: Option<Vec<String>>,
-        namespace: Option<&str>,
-    ) -> PyResult<Py<PyDict>> {
-        warn_moved_to_memory(py, "upsert_entity")?;
-        self.memory()
-            .upsert_entity(py, key, props, label, aliases, namespace)
-    }
-
-    /// Deprecated: use `db.memory.schema_report`, which takes the same
-    /// arguments and returns the same report.
-    #[pyo3(signature = (budget_ms = 1000), text_signature = "($self, budget_ms=1000)")]
-    fn schema_report(&self, py: Python<'_>, budget_ms: u64) -> PyResult<Py<PyAny>> {
-        warn_moved_to_memory(py, "schema_report")?;
-        self.memory().schema_report(py, budget_ms)
-    }
-
-    /// Deprecated: use `db.memory.forget`, which takes the same arguments and
-    /// returns the same report.
-    #[pyo3(
-        signature = (key = None, prop = None, fact = None),
-        text_signature = "($self, key=None, prop=None, fact=None)"
-    )]
-    fn forget(
-        &self,
-        py: Python<'_>,
-        key: Option<String>,
-        prop: Option<String>,
-        fact: Option<Bound<'_, PyDict>>,
-    ) -> PyResult<Py<PyAny>> {
-        warn_moved_to_memory(py, "forget")?;
-        self.memory().forget(py, key, prop, fact)
-    }
-
-    /// Deprecated: use `db.memory.identity_clusters`, which takes the same
-    /// arguments and returns the same report.
-    #[pyo3(
-        signature = (floor = core_api::memory::identity::SAME_AS_FLOOR),
-        text_signature = "($self, floor=0.6)"
-    )]
-    fn identity_clusters(&self, py: Python<'_>, floor: f64) -> PyResult<Py<PyAny>> {
-        warn_moved_to_memory(py, "identity_clusters")?;
-        self.memory().identity_clusters(py, floor)
     }
 
     /// Return database statistics: node/edge counts, `namespaces` (every
@@ -4197,24 +4110,6 @@ fn summary_to_py(py: Python<'_>, s: &PredicateSummary) -> PyResult<Py<PyDict>> {
         None => d.set_item("parts", py.None())?,
     }
     Ok(d.unbind())
-}
-
-/// Warn that a top-level memory method moved to `db.memory`.
-///
-/// Called from a method Python called directly, so the innermost Python frame
-/// is the caller's: `stacklevel=1` makes the warning name the caller's file
-/// and line, not this binding.
-fn warn_moved_to_memory(py: Python<'_>, name: &str) -> PyResult<()> {
-    let category = py.get_type::<pyo3::exceptions::PyDeprecationWarning>();
-    py.import("warnings")?.call_method1(
-        "warn",
-        (
-            format!("GraphDb.{name}() is deprecated; use db.memory.{name}() instead"),
-            category,
-            1i32,
-        ),
-    )?;
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------

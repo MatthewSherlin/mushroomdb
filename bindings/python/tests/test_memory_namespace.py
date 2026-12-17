@@ -49,15 +49,6 @@ def test_accessor_method_has_a_docstring_and_a_text_signature(db, name):
     assert getattr(member, "__text_signature__", None), f"memory.{name} has no text signature"
 
 
-@pytest.mark.parametrize("name", MEMORY_METHODS)
-def test_accessor_docstring_matches_the_old_method(db, name):
-    old = inspect.getdoc(getattr(GraphDb, name))
-    new = inspect.getdoc(getattr(type(db.memory), name))
-    assert old.startswith("Deprecated"), f"{name}: the alias says it is deprecated"
-    assert new and not new.startswith("Deprecated")
-    assert f"memory.{name}" in old
-
-
 def test_a_full_round_through_the_namespace(db):
     db.memory.remember(
         "Matthew drives the release",
@@ -81,43 +72,14 @@ def test_errors_are_the_same_through_the_namespace(db):
         db.memory.remember("", about=["alice"])
 
 
-def test_deprecated_remember_emits_warning(db):
-    with pytest.warns(DeprecationWarning, match="memory.remember"):
-        db.remember("Alice is a researcher", about=["alice"], ts=TS)
-
-
 @pytest.mark.parametrize(
-    "name, args, kwargs",
-    [
-        ("remember", ("Alice",), {"about": ["alice"], "ts": TS}),
-        ("recall", ("Alice",), {}),
-        ("upsert_entity", ("ada", {"name": "Ada"}), {"label": "Person"}),
-        ("schema_report", (), {}),
-        ("forget", (), {"key": "alice"}),
-        ("identity_clusters", (), {}),
-    ],
+    "name",
+    ["remember", "recall", "upsert_entity", "schema_report", "forget", "identity_clusters"],
 )
-def test_every_deprecated_alias_warns_at_the_caller_and_matches(db, name, args, kwargs):
-    # Seed so `forget`/`recall` have something to act on; the seed is the
-    # new spelling and must not warn.
-    db.memory.remember("Alice is here", about=["alice"], ts=TS)
-    with pytest.warns(DeprecationWarning) as rec:
-        old = getattr(db, name)(*args, **kwargs)
-    assert rec[0].filename.endswith("test_memory_namespace.py"), rec[0].filename
-    assert name in str(rec[0].message)
-    if name in ("remember", "upsert_entity", "forget"):
-        # a write already happened; just check the shape is the same
-        assert isinstance(old, dict)
-    else:
-        assert old == getattr(db.memory, name)(*args, **kwargs)
-
-
-def test_the_alias_returns_what_the_accessor_returns(db):
-    with pytest.warns(DeprecationWarning):
-        old = db.remember("Alice", about=["alice"], ts=TS)
-    new = db.memory.remember("Alice", about=["alice"], ts=TS)
-    assert set(old) == set(new)
-    assert old["note"] == new["note"], "same text at the same ts is the same note"
+def test_the_top_level_memory_names_are_gone(db, name):
+    # Deprecated in 0.10.0, removed in 0.11 (docs/site/compatibility.md).
+    assert not hasattr(db, name)
+    assert callable(getattr(db.memory, name))
 
 
 def test_scoped_handle_memory_refuses_like_the_old_names(tmp_path):

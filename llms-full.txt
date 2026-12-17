@@ -3449,7 +3449,7 @@ Claude Desktop has no installer path, so add mushroomdb by hand in
   "mcpServers": {
     "mushroomdb": {
       "command": "npx",
-      "args": ["-y", "mushroomdb@0.10.7", "mcp", "/path/to/your/db"]
+      "args": ["-y", "mushroomdb@0.11.0", "mcp", "/path/to/your/db"]
     }
   }
 }
@@ -12158,19 +12158,6 @@ Raises `ValueError` for a `floor` that is not a finite number.
 
 Refused on a `scoped()` handle with `ValueError`.
 
-### Deprecated aliases
-
-The old top-level names still work on `GraphDb`. Each takes the same arguments, returns the same result and emits a `DeprecationWarning` that names the caller's line. New code should use `db.memory`.
-
-| Old name | Use instead |
-|---|---|
-| `remember` | `memory.remember` |
-| `recall` | `memory.recall` |
-| `upsert_entity` | `memory.upsert_entity` |
-| `schema_report` | `memory.schema_report` |
-| `forget` | `memory.forget` |
-| `identity_clusters` | `memory.identity_clusters` |
-
 ## Transactions
 
 ### `begin_transaction`
@@ -12780,8 +12767,9 @@ has every change.
 
 ## Python
 
-These six methods moved under `db.memory`. The old names still run and emit
-`DeprecationWarning` on the caller's line. They are removed in 0.11.
+These six methods moved under `db.memory`. In 0.10 the old names still run and emit
+`DeprecationWarning` on the caller's line. 0.11 removes them: an old name raises
+`AttributeError`.
 
 | 0.9 | 0.10 |
 |---|---|

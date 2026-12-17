@@ -1590,19 +1590,6 @@ Raises `ValueError` for a `floor` that is not a finite number.
 
 Refused on a `scoped()` handle with `ValueError`.
 
-### Deprecated aliases
-
-The old top-level names still work on `GraphDb`. Each takes the same arguments, returns the same result and emits a `DeprecationWarning` that names the caller's line. New code should use `db.memory`.
-
-| Old name | Use instead |
-|---|---|
-| `remember` | `memory.remember` |
-| `recall` | `memory.recall` |
-| `upsert_entity` | `memory.upsert_entity` |
-| `schema_report` | `memory.schema_report` |
-| `forget` | `memory.forget` |
-| `identity_clusters` | `memory.identity_clusters` |
-
 ## Transactions
 
 ### `begin_transaction`
