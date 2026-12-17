@@ -1163,6 +1163,11 @@ jobs:
       # binary, and are checked in mcp-handshake, which builds it.
       - run: python3 -m unittest scripts/tests/test_gen_reference.py
       - run: python3 scripts/gen-reference.py --check python-api
+      # The Python surface gate (0.11 B-3): the stub's public names, parameter
+      # names included, against bindings/python/public-names.txt. A removal or
+      # rename fails unless the list changes in the same commit.
+      - run: python3 -m unittest scripts/tests/test_check_python_surface.py
+      - run: python3 scripts/check-python-surface.py
       # The check that runs the commands a docs page shows. Its own tests run
       # here; the run against a real binary is in mcp-handshake.
       - run: python3 -m unittest scripts/tests/test_check_doc_examples.py
