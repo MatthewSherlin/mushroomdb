@@ -68,7 +68,8 @@ Where mushroomdb answers differently from openCypher on purpose, the difference 
 ## Platforms
 
 Linux and macOS run the full test suite. Windows is **experimental**: the release binary is
-built and smoke-tested on every pull request, but the test suite does not run there yet. See
+built and smoke-tested on every pull request, and the full test suite runs there once a week
+without gating a release. The label goes when that weekly run has been green for a month. See
 [Install](install.md#platforms).
 
 ## Security fixes

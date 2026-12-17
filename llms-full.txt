@@ -1086,7 +1086,7 @@ is Apple Silicon and Linux. `pip install mushroomdb` has wheels for Apple Silico
 glibc Linux targets; elsewhere it builds from source and needs a Rust toolchain. On anything
 else, `cargo install mushroomdb-cli`.
 
-**Windows is experimental.** The test suite does not run there yet; see
+**Windows is experimental.** The full test suite runs there once a week and does not gate a release yet; see
 [Compatibility and stability](compatibility.md#platforms). **On Windows the binary is what is supported.** `mushroomdb.exe` and `npx mushroomdb` are run
 on every pull request through a store's commands and one MCP exchange; `serve` is built and
 not run there. `mushroomdb install`, the step below that writes an
@@ -14100,7 +14100,8 @@ Where mushroomdb answers differently from openCypher on purpose, the difference 
 ## Platforms
 
 Linux and macOS run the full test suite. Windows is **experimental**: the release binary is
-built and smoke-tested on every pull request, but the test suite does not run there yet. See
+built and smoke-tested on every pull request, and the full test suite runs there once a week
+without gating a release. The label goes when that weekly run has been green for a month. See
 [Install](install.md#platforms).
 
 ## Security fixes
