@@ -51,11 +51,10 @@ export default defineConfig({
     environment: "node",
     exclude: ["**/node_modules/**", "**/dist/**", "**/e2e/**"],
   },
-  // cosmos.gl imports `gl-bench`'s browser UMD build, which has no ESM default.
+  // cosmos.gl before 3.6 imports `gl-bench`'s browser UMD build, which has no ESM default.
+  // Match the bare name only: 3.6 imports the ESM file by its full path.
   resolve: {
-    alias: {
-      "gl-bench": glBenchEsm,
-    },
+    alias: [{ find: /^gl-bench$/, replacement: glBenchEsm }],
   },
   server: { proxy },
   preview: { proxy },
