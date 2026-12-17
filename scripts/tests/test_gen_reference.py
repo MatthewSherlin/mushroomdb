@@ -353,14 +353,14 @@ class RealTree(unittest.TestCase):
             self.assertIn(heading, page)
         self.assertIn("| `TransactionConflict` |", page)
 
-    def test_the_memory_methods_come_from_the_accessor_and_the_aliases_are_a_table(self):
+    def test_the_memory_methods_come_from_the_accessor_and_no_aliases_remain(self):
         stub = gen.parse_stub((ROOT / "bindings" / "python" / "mushroomdb.pyi").read_text(encoding="utf-8"))
         memory = [m[0] for m in stub["memory_methods"]]
         self.assertEqual(sorted(memory), sorted(gen.GROUPS["Memory"]))
-        self.assertEqual(sorted(m[0] for m in stub["deprecated"]), sorted(memory))
+        self.assertEqual(stub["deprecated"], [])
         page = gen.generate("python-api", None)
         self.assertIn("### `memory.remember`", page)
-        self.assertIn("| `remember` | `memory.remember` |", page)
+        self.assertNotIn("| `remember` | `memory.remember` |", page)
         self.assertNotIn("### `remember`", page)
 
     def test_the_committed_python_page_is_current(self):
