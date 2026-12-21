@@ -8328,6 +8328,7 @@ async fn read_tier_key_is_refused_on_every_write_route_even_when_its_role_can_wr
     let write_refusal = READ_TIER_REFUSAL;
     let role_stats = "role-bound token: /stats requires a full-access token";
     let role_metrics = "role-bound token: /metrics requires a full-access token";
+    let role_commits = "role-bound token: /history/commits requires a full-access token";
     let role_ws = "role-bound token: this endpoint is not permitted";
     let cases: Vec<(&str, &str, Json, &str)> = vec![
         (
@@ -8435,6 +8436,7 @@ async fn read_tier_key_is_refused_on_every_write_route_even_when_its_role_can_wr
         ),
         ("GET", "/stats", json!(null), role_stats),
         ("GET", "/metrics", json!(null), role_metrics),
+        ("GET", "/history/commits", json!(null), role_commits),
     ];
     for (method, path, body, want) in &cases {
         let req = if body.is_null() {
@@ -8493,6 +8495,7 @@ async fn read_tier_key_is_refused_on_every_write_route_even_when_its_role_can_wr
         "/node/{key}/history",
         "/history/edge",
         "/history/was_linked",
+        "/history/commits",
         "/node/{key}/prop/{field}",
         "/nodes",
         "/nodes/{key}/rename",
@@ -8555,4 +8558,83 @@ async fn write_tier_keeps_writing_beside_a_read_key() {
         status_of(&app, authed_json_req("POST", "/query", WR_KEY, create)).await,
         StatusCode::OK
     );
+}
+
+// ── /history/commits ─────────────────────────────────────────────────────────
+
+/// The range `/history/commits` reports is the one `as_of` accepts: its last
+/// index answers as the store is now, and one past it is refused.
+#[tokio::test]
+async fn history_commits_is_the_range_as_of_accepts() {
+    let (app, db) = open("history-commits-range");
+    let (status, body, _) = send(app.clone(), get("/history/commits")).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    assert_eq!(parse_json(&body), json!({"floor": 0, "total": 0}));
+
+    seed_person(&db, "ada");
+    seed_person(&db, "bob");
+    let (_, body, _) = send(app.clone(), get("/history/commits")).await;
+    let range = parse_json(&body);
+    let total = range["total"].as_u64().unwrap();
+    assert_eq!(range["floor"], json!(0));
+    assert_eq!(total, db.read().wal_total_commits().unwrap());
+
+    let rows = |body: &[u8]| -> Vec<String> {
+        parse_json(body)["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r[0].as_str().unwrap().to_string())
+            .collect()
+    };
+    let cypher = "MATCH (n:Person) RETURN n ORDER BY n";
+    let req = json_req(
+        "POST",
+        "/query?format=json",
+        json!({"cypher": cypher, "as_of": total - 1}),
+    );
+    let (status, body, _) = send(app.clone(), req).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    assert_eq!(rows(&body), vec!["ada".to_string(), "bob".to_string()]);
+    let req = json_req(
+        "POST",
+        "/query?format=json",
+        json!({"cypher": cypher, "as_of": total}),
+    );
+    let (status, _, _) = send(app.clone(), req).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn history_commits_at_reports_the_commit_time_and_refuses_outside_the_range() {
+    let (app, db) = open("history-commits-at");
+    seed_person(&db, "ada");
+    let (status, body, _) = send(app.clone(), get("/history/commits?at=0")).await;
+    assert_eq!(status, StatusCode::OK, "{}", String::from_utf8_lossy(&body));
+    let at = parse_json(&body);
+    assert_eq!(at["at"], json!(0));
+    assert_eq!(at["time_ms"], json!(db.read().commit_time_ms(0)));
+
+    let (status, body, _) = send(app.clone(), get("/history/commits?at=1")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let error = parse_json(&body)["error"].as_str().unwrap().to_string();
+    assert!(error.contains("valid range is 0..1"), "{error}");
+
+    let (status, body, _) = send(app, get("/history/commits?at=latest")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(String::from_utf8_lossy(&body).contains("expected a commit index"));
+}
+
+#[tokio::test]
+async fn role_token_history_commits_is_403() {
+    let (app, _db) = open_rbac(
+        "rbac-history-commits-403",
+        &[("analyst", &["Pub"], &[])],
+        Some("admin"),
+        &[("role-tok", "analyst")],
+    );
+    let (status, _, _) = send(app.clone(), authed_get("/history/commits", "role-tok")).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _, _) = send(app, authed_get("/history/commits", "admin")).await;
+    assert_eq!(status, StatusCode::OK);
 }
