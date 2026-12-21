@@ -230,6 +230,8 @@ fn disable_is_idempotent() {
 /// file. The written entry must be *that* file, not the literal string `npx`
 /// replayed from the stash and not any path chosen at install time.
 #[test]
+// The fake programs are shell scripts.
+#[cfg(unix)]
 fn enable_reresolves_an_npx_command_to_its_current_shape() {
     let root = temp_dir("enable-npx");
     let home = temp_dir("enable-npx-home");
@@ -540,6 +542,8 @@ fn uninstall_from_disabled_state_is_clean() {
 /// way `uninstall` already does (see `codex_platform_calls_codex_mcp_add` in
 /// tests/install.rs, which this mirrors).
 #[test]
+// The fake programs are shell scripts.
+#[cfg(unix)]
 fn disable_calls_codex_mcp_remove() {
     let root = temp_dir("disable-codex");
     let home = temp_dir("disable-codex-home");
@@ -586,6 +590,8 @@ fn disable_calls_codex_mcp_remove() {
 /// command `enable` resolved (the `npx` form, since nothing here stashed a
 /// different pin).
 #[test]
+// The fake programs are shell scripts.
+#[cfg(unix)]
 fn enable_calls_codex_mcp_add() {
     let root = temp_dir("enable-codex");
     let home = temp_dir("enable-codex-home");
