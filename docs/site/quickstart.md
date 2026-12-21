@@ -182,6 +182,11 @@ Open `http://127.0.0.1:8080/` in a browser. The explorer loads the demo
 graph: 10 Orgs, 20 Projects, 30 People, 334 edges (all derived by 7
 rule sets).
 
+**History** in the left rail replays the nodes on the canvas at any past commit: drag the
+slider, or press Play, and edges appear and retract as the rules derived them then. **Live**
+returns to the current graph. It reads [`GET /history/commits`](http.md#get-historycommits)
+and `as_of` on `POST /query`.
+
 You can combine both commands on one line:
 
 ```text
