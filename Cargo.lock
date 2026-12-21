@@ -511,7 +511,7 @@ checksum = "3d52eff69cd5e647efe296129160853a42795992097e8af39800e1060caeea9b"
 
 [[package]]
 name = "core-bench"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "criterion",
  "mushroomdb",
@@ -1443,7 +1443,7 @@ dependencies = [
 
 [[package]]
 name = "mushroomdb"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "bincode",
  "blake3",
@@ -1460,7 +1460,7 @@ dependencies = [
 
 [[package]]
 name = "mushroomdb-arrow"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "arrow-array",
  "arrow-ipc",
@@ -1470,7 +1470,7 @@ dependencies = [
 
 [[package]]
 name = "mushroomdb-backup"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "crc32fast",
  "mushroomdb",
@@ -1486,7 +1486,7 @@ dependencies = [
 
 [[package]]
 name = "mushroomdb-bolt"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "mushroomdb",
  "rcgen",
@@ -1500,7 +1500,7 @@ dependencies = [
 
 [[package]]
 name = "mushroomdb-cli"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "arrow-array",
  "arrow-schema",
@@ -1524,7 +1524,7 @@ dependencies = [
 
 [[package]]
 name = "mushroomdb-extract"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "blake3",
  "tree-sitter",
@@ -1537,7 +1537,7 @@ dependencies = [
 
 [[package]]
 name = "mushroomdb-query"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "mushroomdb-storage",
  "proptest",
@@ -1546,7 +1546,7 @@ dependencies = [
 
 [[package]]
 name = "mushroomdb-rules"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "bincode",
  "mushroomdb-storage",
@@ -1557,7 +1557,7 @@ dependencies = [
 
 [[package]]
 name = "mushroomdb-server"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "arrow-array",
  "arrow-ipc",
@@ -1586,7 +1586,7 @@ dependencies = [
 
 [[package]]
 name = "mushroomdb-storage"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "bincode",
  "crc32fast",
@@ -2558,7 +2558,7 @@ dependencies = [
 
 [[package]]
 name = "sim-harness"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "mushroomdb",
  "mushroomdb-rules",
@@ -2683,7 +2683,7 @@ dependencies = [
 
 [[package]]
 name = "tck-runner"
-version = "0.10.7"
+version = "0.10.8"
 dependencies = [
  "gherkin",
  "mushroomdb",

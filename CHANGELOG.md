@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.10.8: serde_json security update
+
+### Fixed
+
+- **serde_json is on the release that fixes three published advisories.** The release lockfiles
+  carried serde_json 1.0.151: RUSTSEC-2026-0650 (parsing a `Value` from untrusted input can
+  overflow the stack), RUSTSEC-2026-0649 (deserializing a `RawValue` from a map skips JSON
+  validation) and RUSTSEC-2026-0659 (a `bool` map key can produce a non-UTF-8 error message). The
+  HTTP server and the MCP server parse untrusted JSON with it. Both lockfiles now carry 1.0.157.
+  No API, format or behaviour change (ledger row 178).
+
 ## v0.10.7: dependency security updates, and reads by commit after a 0.10 feature
 
 ### Fixed

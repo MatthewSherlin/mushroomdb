@@ -186,6 +186,7 @@ non-zero while any row is neither **CLOSED** nor explicitly **DEFERRED**.
 | 175 | Medium: backup unusable on ECS/Fargate without long-lived keys, present in released 0.10.x | `build_store_with` in `crates/backup/src/store.rs` started from `AmazonS3Builder::new()` and passed on only the key, secret, token, region and endpoint variables. With no keys set, the client skipped the container credential endpoint named by `AWS_CONTAINER_CREDENTIALS_RELATIVE_URI` and asked EC2 instance metadata, which a Fargate task does not have: backup uploads and restore-on-boot failed to authenticate. Reported by a downstream deployment on Fargate. | **CLOSED** in 0.10.6: the variable is passed to the builder |
 | 176 | Medium: shipped dependencies carried published security advisories, present in released 0.10.x | The release lockfiles pinned rustls 0.23.43, rustls-webpki 0.103.15, webpki-roots 1.0.9, tokio 1.53.1, zstd 0.13.3 / zstd-safe 7.2.4 / zstd-sys 2.0.16, url 2.5.8 and parquet 59.3.0, each with a RustSec advisory that a compatible release fixes, and no workflow checked advisories. Found by the 0.11 beta review running `cargo deny`. | **CLOSED** in 0.10.7: both lockfiles updated; quick-xml (via object_store 0.11), bincode (unmaintained) and pyo3 0.26 carried with reasons in `deny.toml`, upgrades owed to 0.11 |
 | 177 | Medium: reads by commit lost for good, nothing else, present in released 0.10.x | Opting in to V11 (any 0.10 value type, a unique constraint, a range index) or to multiplicity forces a `keep_wal` snapshot, so `snapshot.bin` exists from then on. The first archiving snapshot in any later process found it, could not tell it from a truncating snapshot's, and wrote no genesis marker: every commit in that archive was `out of range` for `asof`, `open_at` and reads by date, with `stats` reporting complete history. Every CLI command is a new process, so `CREATE INDEX` then `mushroomdb snapshot` was enough. Found by the 0.11 released-stores gate. | **CLOSED** in 0.10.7: a `keep_wal` snapshot writes the marker while its handle can prove the WAL is whole; stores already archived without it are not repaired |
+| 178 | Medium: shipped dependency carried published security advisories, present in released 0.10.x | serde_json 1.0.151 in both lockfiles: RUSTSEC-2026-0649, -0650 and -0659, published after 0.10.7. The HTTP and MCP servers parse untrusted JSON with it. Found by the `policy-gates` job failing on every pull request. | **CLOSED** in 0.10.8: both lockfiles carry 1.0.157 |
 <!-- DEFECT-INDEX:END -->
 
 ## 20. Spec §5.9 asks for a shape the code cannot be put into: CLOSED
@@ -5269,3 +5270,21 @@ the fix); `opting_in_in_a_prior_session_keeps_the_archive_genesis_chain`,
 second; `legacy_store_conservative_no_genesis` (`wal_archives.rs`) now removes the marker a
 current `keep_wal` snapshot writes, so it still models a store an older binary left.
 
+## 178. serde_json carried three published security advisories: CLOSED in 0.10.8
+
+Present in released 0.10.x; **Medium**. Three RustSec advisories against serde_json 1.0.151 were
+published after 0.10.7 shipped, and the `policy-gates` job (`cargo deny check advisories`) began
+failing on every pull request:
+
+| Advisory | What |
+|---|---|
+| RUSTSEC-2026-0650 | Parsing a `Value` from untrusted input can overflow the stack |
+| RUSTSEC-2026-0649 | Deserializing a `RawValue` from a map skips JSON validation |
+| RUSTSEC-2026-0659 | A `bool` map key can produce a non-UTF-8 error message |
+
+The HTTP server parses request bodies with serde_json, and the MCP server parses every message
+with it, so the first reaches input from the network.
+
+**Closed, 0.10.8.** `cargo update -p serde_json` in both lockfiles (1.0.151 to 1.0.157, which adds
+`foldhash` 0.2 to the workspace lockfile). No manifest or source change. This is the case the
+`policy-gates` job exists for: an advisory published after a release, found by the next pull request.
