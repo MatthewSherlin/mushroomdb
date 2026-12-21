@@ -130,6 +130,48 @@ describe("ApiClient", () => {
     );
   });
 
+  it("queryAt POSTs the query with as_of and a list parameter", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { columns: ["k"], rows: [["p1"]] }),
+    );
+
+    await client.queryAt("MATCH (n) WHERE key(n) IN $keys RETURN key(n) AS k", 4, {
+      keys: ["p1", "p2"],
+    });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("http://127.0.0.1:8080/query?format=json");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe(
+      JSON.stringify({
+        cypher: "MATCH (n) WHERE key(n) IN $keys RETURN key(n) AS k",
+        as_of: 4,
+        params: { keys: ["p1", "p2"] },
+      }),
+    );
+  });
+
+  it("commitRange GETs /history/commits and commitAt adds ?at=", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(200, { floor: 0, total: 40 }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, { floor: 0, total: 40, at: 12, time_ms: null }),
+      );
+
+    await expect(client.commitRange()).resolves.toEqual({ floor: 0, total: 40 });
+    await expect(client.commitAt(12)).resolves.toEqual({
+      floor: 0,
+      total: 40,
+      at: 12,
+      time_ms: null,
+    });
+    const urls = fetchMock.mock.calls.map((c) => c[0] as string);
+    expect(urls).toEqual([
+      "http://127.0.0.1:8080/history/commits",
+      "http://127.0.0.1:8080/history/commits?at=12",
+    ]);
+  });
+
   it("stats GETs /stats", async () => {
     const body = {
       nodes_live: 60,

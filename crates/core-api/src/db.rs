@@ -15976,6 +15976,19 @@ impl<F: Fs> GraphDb<F> {
         Ok(floor + frames.len() as u64)
     }
 
+    /// The commits a read by commit can name, `floor..total`, both read from
+    /// disk at once.
+    ///
+    /// [`wal_horizon_floor`](GraphDb::wal_horizon_floor) is this handle's copy
+    /// of the floor, which a handle that has not refreshed since another
+    /// process moved it still holds (row 81); this pairs the total with the
+    /// floor it was counted from.
+    pub fn wal_commit_range(&self) -> Result<std::ops::Range<u64>> {
+        let floor = self.fs.read_horizon_floor()?;
+        let (frames, _) = self.all_frames()?;
+        Ok(floor..floor + frames.len() as u64)
+    }
+
     /// The global frame index of the first commit reachable through surviving
     /// archives (0 when no archives have been pruned).
     pub fn wal_horizon_floor(&self) -> u64 {

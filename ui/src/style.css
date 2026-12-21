@@ -107,6 +107,11 @@ button {
   color: var(--paper);
 }
 
+.rail-btn[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+
 .wordmark {
   position: absolute;
   top: 14px;
@@ -731,4 +736,56 @@ button {
   .rules {
     transition: none;
   }
+}
+
+/* History mode: the canvas shows a past commit. Gold marks the state as not live. */
+.timeline {
+  position: absolute;
+  left: 64px;
+  right: calc(32px + 11rem);
+  bottom: calc(16px + var(--console-h, 0px));
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--ink);
+  border: 1px solid var(--gold);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+}
+
+.timeline[hidden] {
+  display: none;
+}
+
+.timeline-btn {
+  padding: 4px 10px;
+  color: var(--paper);
+  background: transparent;
+  border: 1px solid var(--structure);
+  cursor: pointer;
+  font-family: "IBM Plex Sans", sans-serif;
+  font-size: 11px;
+}
+
+.timeline-btn:hover {
+  color: var(--signal);
+  border-color: var(--signal);
+}
+
+.timeline-slider {
+  flex: 1;
+  min-width: 8rem;
+  accent-color: var(--gold);
+}
+
+.timeline-label {
+  min-width: 18ch;
+  color: color-mix(in srgb, var(--paper) 70%, var(--ink));
+  white-space: nowrap;
+}
+
+.is-history .status-dot {
+  background: var(--gold);
 }

@@ -1061,6 +1061,7 @@ fn build_app_with_cors(
         .route("/node/{key}/history", get(node_history_handler))
         .route("/history/edge", get(edge_history_handler))
         .route("/history/was_linked", get(was_linked_handler))
+        .route("/history/commits", get(history_commits_handler))
         .route(
             "/node/{key}/prop/{field}",
             axum::routing::put(set_node_prop),
@@ -3786,6 +3787,62 @@ async fn node_history_handler(
         Err(e) => return graph_err(e),
     };
     json_ok(node_history_json(&key, &result))
+}
+
+/// `GET /history/commits[?at=N]` — the commits a read by commit can name.
+///
+/// Response: `{ floor, total }`, the range `floor..total` that `as_of` on
+/// `POST /query` accepts. `commit_seq` is not that range: it counts commits
+/// since this process opened the store, and the as-of index counts every frame
+/// since the store began. With `at`, also `{ at, time_ms }`: the wall-clock
+/// time recorded for that commit, or null when the store recorded none. An
+/// `at` outside the range is a 400 naming it, as `as_of` is. Counting the
+/// range reads every retained WAL frame, as an `as_of` read does.
+/// Full-access tokens only, as `/stats`: the total measures the whole store.
+async fn history_commits_handler(
+    State(state): State<AppState>,
+    Extension(identity): Extension<AuthIdentity>,
+    Query(qs): Query<BTreeMap<String, String>>,
+) -> Response {
+    if let AuthIdentity::Role(_) = identity {
+        return forbidden("role-bound token: /history/commits requires a full-access token");
+    }
+    if let Some(refusal) = refuse_write_tier(&identity) {
+        return refusal;
+    }
+    let at = match qs.get("at") {
+        Some(s) => match s.parse::<u64>() {
+            Ok(n) => Some(n),
+            Err(_) => return err_response(format!("at: expected a commit index, got {s:?}")),
+        },
+        None => None,
+    };
+    let g = state.db.read();
+    let (floor, total) = match g.wal_commit_range() {
+        Ok(range) => (range.start, range.end),
+        Err(e) => return graph_err(e),
+    };
+    let Some(at) = at else {
+        return json_ok(json!({ "floor": floor, "total": total }));
+    };
+    if at < floor || at >= total {
+        let e = GraphError::CommitOutOfRange {
+            commit: at,
+            total,
+            floor,
+        };
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(json!({"error": e.to_string()})),
+        )
+            .into_response();
+    }
+    json_ok(json!({
+        "floor": floor,
+        "total": total,
+        "at": at,
+        "time_ms": g.commit_time_ms(at),
+    }))
 }
 
 /// `GET /history/edge?a=&b=` — return the edge lifecycle between two nodes.

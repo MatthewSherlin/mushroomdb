@@ -361,6 +361,7 @@ may not see and a key that does not exist are told apart for no one.
 | `GET` | [`/node/{key}/history`](#get-nodekeyhistory) | Every change to a node |
 | `GET` | [`/history/edge`](#get-historyedge) | When edges between two nodes came and went |
 | `GET` | [`/history/was_linked`](#get-historywas_linked) | Whether two nodes were linked on a date or at a commit |
+| `GET` | [`/history/commits`](#get-historycommits) | The commits a read by commit can name, and when one was written |
 | `POST` | [`/tx/begin`](#post-txbegin) | Open an interactive transaction |
 | `POST` | [`/tx/{id}/run`](#post-txidrun) | Run one Cypher statement inside it |
 | `POST` | [`/tx/{id}/commit`](#post-txidcommit) | Commit it as one write |
@@ -1108,13 +1109,36 @@ On a store that has pruned nothing the floor is `0` and the message is
 
 Role tokens: BOTH `a` AND `b` must be visible (same-as-absent rule applies).
 
+### `GET /history/commits`
+
+The range of commits that `as_of` on [`POST /query`](#post-query) accepts, `floor..total`:
+
+```json
+{ "floor": 0, "total": 40 }
+```
+
+`total - 1` is the newest commit, and a query with that `as_of` answers as the store is now.
+Use this and not `commit_seq` from `/metrics`, which counts the commits since the server
+opened the store rather than since the store began. With `at`, the answer also carries the
+wall-clock time recorded for that commit, in milliseconds since the Unix epoch, or `null` when
+the store recorded none:
+
+```json
+{ "floor": 0, "total": 40, "at": 12, "time_ms": 1766332800000 }
+```
+
+An `at` outside the range is a 400 naming the range, as for `as_of`. Counting the range reads
+every retained WAL frame, as an `as_of` read does. Full-access tokens only: a role token gets
+403, as on `/stats`. The graph view's history slider reads it.
+
 #### Horizon contract
 
 Valid commit indices are `floor..total_commits`. `total_commits` is the exclusive upper
 bound; `floor` is the oldest commit still retained, `0` until archive pruning advances it.
 `GET /node/{key}/history` and `GET /history/edge` report that floor as `horizon` in their
 response body; `GET /history/was_linked` names both bounds in the 400 it returns for a
-commit outside the range. `GET /stats` reports the same floor as `history_floor`.
+commit outside the range. `GET /stats` reports the same floor as `history_floor`, and
+`GET /history/commits` reports both bounds.
 
 When the WAL is empty (after a truncating snapshot and before any new writes),
 `total_commits` is 0. Pre-snapshot commits are not visible; history restarts from the

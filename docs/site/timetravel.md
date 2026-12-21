@@ -6,6 +6,9 @@ node, per edge pair, or as a point-in-time read-only snapshot of the whole
 graph. This is the temporal story: history APIs with rule attribution, as-of
 time travel, compare-and-set writes, and WAL archives.
 
+To see it rather than query it, `mushroomdb serve` the store and open **History** in the
+browser explorer: a slider over every commit, replaying the canvas as it was.
+
 ---
 
 ## History APIs

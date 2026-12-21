@@ -1,8 +1,21 @@
 import type { Graph } from "@cosmos.gl/graph";
-import { ApiClient, ApiError } from "./api";
+import { ApiClient, ApiError, type CommitRange } from "./api";
 import { QueryConsole } from "./console";
 import { expandNode, loadDemoNeighborhood } from "./expand";
 import { GlowQueue, bornEdgeIds } from "./glow";
+import {
+  FRAME_EDGES,
+  FRAME_NODES,
+  LatestOnly,
+  applyFrame,
+  copyLive,
+  formatCommitLabel,
+  frameFrom,
+  frameKeys,
+  newestCommit,
+  restoreLive,
+  type LiveCopy,
+} from "./history";
 import { Inspector } from "./inspector";
 import {
   FLASH_MS,
@@ -17,6 +30,7 @@ import {
   type WatchDot as LiveDot,
 } from "./live";
 import { ActivityTicker } from "./ticker";
+import { Timeline } from "./timeline";
 import {
   FORCE_LAYOUT,
   flattenColors,
@@ -64,11 +78,13 @@ export class Explorer {
   private readonly inspector: Inspector;
   private readonly ticker: ActivityTicker;
   private readonly watch: WatchClient;
+  private readonly timeline: Timeline;
 
   private readonly rail: HTMLElement;
   private readonly exploreBtn: HTMLButtonElement;
   private readonly consoleBtn: HTMLButtonElement;
   private readonly rulesBtn: HTMLButtonElement;
+  private readonly historyBtn: HTMLButtonElement;
   private readonly wordmark: HTMLElement;
   private readonly statusDot: HTMLElement;
   private readonly stage: HTMLElement;
@@ -98,6 +114,12 @@ export class Explorer {
   private dot: WatchDot = "idle";
   private readonly resyncGate = new ResyncGate();
   private readonly motionQuery: MediaQueryList;
+  /** The live canvas while history mode shows a past commit; undefined when live. */
+  private historyCopy: LiveCopy | undefined;
+  private historyRange: CommitRange = { floor: 0, total: 0 };
+  /** A watch event arrived while in history: resync the live canvas on the way out. */
+  private historyStale = false;
+  private readonly frames = new LatestOnly();
 
   constructor(host: HTMLElement, options: ExplorerOptions) {
     this.host = host;
@@ -122,15 +144,26 @@ export class Explorer {
     this.exploreBtn = railButton("explore", "Explore", ICON_EXPLORE, true);
     this.consoleBtn = railButton("console", "Console", ICON_CONSOLE, false);
     this.rulesBtn = railButton("rules", "Rules", ICON_RULES, false);
+    this.historyBtn = railButton("history", "History", ICON_HISTORY, false);
     this.consoleBtn.setAttribute("aria-expanded", "false");
     this.rulesBtn.setAttribute("aria-expanded", "false");
-    this.rail.append(this.exploreBtn, this.consoleBtn, this.rulesBtn);
+    this.historyBtn.setAttribute("aria-pressed", "false");
+    this.rail.append(this.exploreBtn, this.consoleBtn, this.rulesBtn, this.historyBtn);
     this.exploreBtn.addEventListener("click", () => {
+      this.exitHistory();
       this.queryConsole.close();
       this.inspector.closeRules();
     });
     this.consoleBtn.addEventListener("click", () => {
+      this.exitHistory();
       this.queryConsole.toggle();
+    });
+    this.historyBtn.addEventListener("click", () => {
+      if (this.historyCopy === undefined) {
+        this.run(() => this.enterHistory());
+      } else {
+        this.exitHistory();
+      }
     });
     this.rulesBtn.addEventListener("click", () => {
       this.inspector.toggleRules();
@@ -224,6 +257,14 @@ export class Explorer {
       },
     });
     this.ticker = new ActivityTicker(host);
+    this.timeline = new Timeline(this.stage, {
+      onSeek: (at) => {
+        this.run(() => this.showCommit(at));
+      },
+      onLive: () => {
+        this.exitHistory();
+      },
+    });
     this.watch = new WatchClient({
       url: watchUrl(window.location),
       onConnected: () => {
@@ -282,6 +323,14 @@ export class Explorer {
   }
 
   applyWatchEvent(event: MutationEvent): void {
+    if (this.historyCopy !== undefined) {
+      // The canvas shows a past commit; the live copy is put back and
+      // resynced when history closes.
+      this.historyStale = true;
+      this.ticker.push(formatTickerLine(event));
+      this.advanceDot("event");
+      return;
+    }
     const before = [...this.store.edges.keys()];
     applyLiveEvent(this.store, event);
     this.inspector.closeIfEdgeMissing();
@@ -316,6 +365,7 @@ export class Explorer {
     }
     this.watch.close();
     this.ticker.destroy();
+    this.timeline.destroy();
     this.graph?.destroy();
     this.graph = undefined;
     this.graphLoading = false;
@@ -332,6 +382,72 @@ export class Explorer {
     setCurrent(this.exploreBtn, view === "explore");
     setCurrent(this.consoleBtn, view === "console");
     setCurrent(this.rulesBtn, view === "rules");
+  }
+
+  private async enterHistory(): Promise<void> {
+    this.clearError();
+    if (this.store.nodes.size === 0) {
+      throw new Error("Open a node first: history replays the nodes on the canvas");
+    }
+    const range = await this.api.commitRange();
+    const newest = newestCommit(range);
+    if (newest === undefined) {
+      throw new Error("This store has no commits to replay");
+    }
+    this.queryConsole.close();
+    this.clearClick();
+    this.historyRange = range;
+    this.historyCopy = copyLive(this.store);
+    this.historyStale = false;
+    this.historyBtn.setAttribute("aria-pressed", "true");
+    this.host.classList.add("is-history");
+    this.timeline.open(range, newest);
+    this.timeline.setLabel(formatCommitLabel(newest, range, null));
+    await this.showCommit(newest);
+  }
+
+  private async showCommit(at: number): Promise<void> {
+    const copy = this.historyCopy;
+    if (copy === undefined) {
+      return;
+    }
+    const token = this.frames.begin();
+    const params = { keys: frameKeys(copy) };
+    const [nodes, edges, info] = await Promise.all([
+      this.api.queryAt(FRAME_NODES, at, params),
+      this.api.queryAt(FRAME_EDGES, at, params),
+      this.api.commitAt(at),
+    ]);
+    if (!this.frames.isCurrent(token) || this.historyCopy !== copy) {
+      return;
+    }
+    this.clearError();
+    const born = applyFrame(this.store, frameFrom(copy, nodes, edges));
+    this.timeline.setLabel(formatCommitLabel(at, this.historyRange, info.time_ms));
+    if (born.length > 0 && !this.prefersReducedMotion()) {
+      this.glow.schedule(born, performance.now());
+      this.armGlow();
+    }
+    this.paint();
+  }
+
+  private exitHistory(): void {
+    const copy = this.historyCopy;
+    if (copy === undefined) {
+      return;
+    }
+    this.frames.begin();
+    this.historyCopy = undefined;
+    this.timeline.close();
+    restoreLive(this.store, copy);
+    this.historyBtn.setAttribute("aria-pressed", "false");
+    this.host.classList.remove("is-history");
+    this.clearError();
+    this.paint();
+    if (this.historyStale) {
+      this.historyStale = false;
+      this.requestResync();
+    }
   }
 
   private advanceDot(action: Parameters<typeof nextDot>[1]): void {
@@ -446,7 +562,8 @@ export class Explorer {
       this.inspector.highlightIds,
     );
     const empty = snap.pointKeys.length === 0;
-    this.emptyEl.hidden = !empty;
+    // A past commit before anything on the canvas existed is empty, not unstarted.
+    this.emptyEl.hidden = !empty || this.historyCopy !== undefined;
     this.toolsEl.hidden = empty;
     this.paintLegend();
 
@@ -631,6 +748,10 @@ export class Explorer {
     this.store.select({ kind: "node", id: key });
     this.inspector.closeWhy();
     this.paint();
+    if (this.historyCopy !== undefined) {
+      // A past commit is read-only: expanding would mix in the live graph.
+      return;
+    }
     if (event !== undefined && event.detail >= 2) {
       this.clearClick();
       this.run(() => this.expand(key, 2));
@@ -888,6 +1009,8 @@ const ICON_EXPLORE = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="6"
 const ICON_CONSOLE = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 6.5 9 10l-4 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/><path d="M10.5 14.5H15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/></svg>`;
 
 const ICON_RULES = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 6h10M5 10h7M5 14h4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/></svg>`;
+
+const ICON_HISTORY = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 6.5V10l2.5 1.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/></svg>`;
 
 const ICON_ZOOM_IN = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M10 5v10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="square"/></svg>`;
 

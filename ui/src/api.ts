@@ -1,4 +1,4 @@
-export type QueryParam = string | number | boolean;
+export type QueryParam = string | number | boolean | string[];
 
 export type JsonCell = string | number | boolean | null | JsonCell[];
 
@@ -12,6 +12,18 @@ export type RuleStats = {
   edges: number;
   tripped: boolean;
   fires: number;
+};
+
+/** Wire `GET /history/commits`: `as_of` accepts `floor..total`. */
+export type CommitRange = {
+  floor: number;
+  total: number;
+};
+
+/** Wire `GET /history/commits?at=N`. `time_ms` is null when none was recorded. */
+export type CommitAt = CommitRange & {
+  at: number;
+  time_ms: number | null;
 };
 
 export type Stats = {
@@ -161,6 +173,32 @@ export class ApiClient {
       body.params = params;
     }
     return this.request<QueryResult>("POST", "/query?format=json", body);
+  }
+
+  /** A read-only query answered from the graph as it was at commit `asOf`. */
+  queryAt(
+    cypher: string,
+    asOf: number,
+    params?: Record<string, QueryParam>,
+  ): Promise<QueryResult> {
+    const body: {
+      cypher: string;
+      as_of: number;
+      params?: Record<string, QueryParam>;
+    } = { cypher, as_of: asOf };
+    if (params !== undefined) {
+      body.params = params;
+    }
+    return this.request<QueryResult>("POST", "/query?format=json", body);
+  }
+
+  commitRange(): Promise<CommitRange> {
+    return this.request<CommitRange>("GET", "/history/commits");
+  }
+
+  commitAt(at: number): Promise<CommitAt> {
+    const qs = new URLSearchParams({ at: String(at) });
+    return this.request<CommitAt>("GET", `/history/commits?${qs.toString()}`);
   }
 
   stats(): Promise<Stats> {
