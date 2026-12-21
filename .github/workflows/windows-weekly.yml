@@ -1,0 +1,51 @@
+name: windows-weekly
+# The full test suite on Windows, once a week (0.11 beta spec, D-4). Windows is
+# labelled experimental in docs/site/compatibility.md and install.md until this
+# run has been green for a month. Until then a failure is a measurement, not an
+# alarm: the job summary lists the failing tests and no issue is filed.
+on:
+  schedule:
+    - cron: "41 7 * * 0"
+  workflow_dispatch:
+  # A change to this file runs it once on its pull request.
+  pull_request:
+    paths:
+      - .github/workflows/windows-weekly.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      # Toolchain version comes from rust-toolchain.toml — keep the two in sync.
+      - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # 1.92.0
+        with: { toolchain: "1.92.0" }
+      # Every test, not only the first failure, so one run measures the whole gap.
+      - name: cargo test --workspace
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --workspace --no-fail-fast 2>&1 | tee run.log
+      - name: Failing tests
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Windows full suite"
+            echo
+            if grep -qE '^test .* FAILED$' run.log; then
+              echo "Failing tests:"
+              echo
+              echo '```'
+              grep -E '^test .* FAILED$' run.log | sort -u
+              echo '```'
+            fi
+            echo
+            echo "Per-binary results:"
+            echo
+            echo '```'
+            grep -E '^test result:' run.log | sort | uniq -c
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

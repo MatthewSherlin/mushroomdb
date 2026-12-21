@@ -371,7 +371,6 @@ fn sigterm_rolls_back_an_open_bolt_transaction_and_exits_within_the_timeout() {
 /// Writes `keys.json` with one `read` key for `role`, private as `serve`
 /// requires.
 fn write_read_key(dir: &Path, token: &str, role: &str) {
-    use std::os::unix::fs::PermissionsExt;
     std::fs::create_dir_all(dir).unwrap();
     let path = dir.join("keys.json");
     let text = format!(
@@ -379,7 +378,11 @@ fn write_read_key(dir: &Path, token: &str, role: &str) {
         mushroomdb::hash_token(token).unwrap()
     );
     std::fs::write(&path, text).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+    }
 }
 
 /// The HTTP server's `keys.json` reaches the Bolt listener with its tiers: a
